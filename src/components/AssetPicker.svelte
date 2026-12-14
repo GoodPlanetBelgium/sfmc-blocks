@@ -41,6 +41,13 @@
   let selectedCategoryId = $state<number | null>(null)
   let selectedCategoryIds = $state<number[] | null>(null)
   let expandedIds = $state<number[]>([])
+  // The block iframe is short, so the tree is a collapsible panel over the grid.
+  let foldersOpen = $state(false)
+  let currentFolderName = $derived(
+    selectedCategoryId === null
+      ? 'All images'
+      : (findFolderName(folderTree, selectedCategoryId) ?? 'Folder')
+  )
 
   let dragActive = $state(false)
   let uploading = $state(false)
@@ -191,6 +198,7 @@
 
   function close() {
     open = false
+    foldersOpen = false
     dragActive = false
     dragDepth = 0
     uploadStatus = null
@@ -220,6 +228,7 @@
 
   function selectCategory(id: number | null) {
     selectedCategoryId = id
+    foldersOpen = false
     uploadStatus = null
     uploadError = null
     if (id === null) {
@@ -571,13 +580,20 @@
   >
     <div class="bg-white rounded-lg shadow-xl w-full h-full flex flex-col">
       <!-- Header -->
-      <div class="flex items-center justify-between px-4 py-3 border-b border-[#eee] shrink-0">
-        <span class="font-semibold text-sm text-[#333]">Select image</span>
+      <div class="flex items-center gap-2 px-3 py-2 border-b border-[#eee] shrink-0">
+        <input
+          type="search"
+          aria-label="Search images"
+          placeholder={selectedCategoryId !== null ? 'Search in folder…' : 'Search all images…'}
+          bind:value={searchInput}
+          oninput={onSearchInput}
+          class="flex-1 min-w-0 border border-[#ddd] rounded px-2.5 py-1 text-sm outline-none focus:border-[#aaa]"
+        />
         <button
           type="button"
           aria-label="Close"
           onclick={close}
-          class="text-[#999] hover:text-[#333] transition-colors"
+          class="shrink-0 p-1 text-[#999] hover:text-[#333] transition-colors"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -595,19 +611,49 @@
         </button>
       </div>
 
-      <!-- Search -->
-      <div class="px-3 py-2 border-b border-[#eee] shrink-0">
-        <input
-          type="search"
-          placeholder={selectedCategoryId !== null ? 'Search in folder…' : 'Search all images…'}
-          bind:value={searchInput}
-          oninput={onSearchInput}
-          class="w-full border border-[#ddd] rounded px-3 py-1.5 text-sm outline-none focus:border-[#aaa]"
-        />
-      </div>
+      <!-- Current folder (toggles the tree) -->
+      <button
+        type="button"
+        aria-expanded={foldersOpen}
+        onclick={() => (foldersOpen = !foldersOpen)}
+        class="flex items-center gap-1.5 w-full px-3 py-1.5 border-b border-[#eee] shrink-0 text-xs text-left hover:bg-[#f5f5f5]"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="#0176d3"
+          stroke="none"
+          class="shrink-0"
+        >
+          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+        </svg>
+        <span class="truncate font-semibold text-[#0176d3]">{currentFolderName}</span>
+        <span class="ml-auto shrink-0 flex items-center gap-1 text-[#777]">
+          {foldersOpen ? 'Close' : 'Folders'}
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="10"
+            height="10"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            style="transform: rotate({foldersOpen ? 180 : 0}deg); transition: transform 0.15s"
+          >
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </span>
+      </button>
 
       <!-- Folder tree -->
-      <div class="max-h-72 overflow-y-auto border-b border-[#eee] shrink-0 py-1">
+      <div
+        class="max-h-[60%] overflow-y-auto border-b border-[#eee] shrink-0 py-1"
+        hidden={!foldersOpen}
+      >
         <!-- All images -->
         <button
           type="button"
@@ -750,7 +796,7 @@
       <div
         role="region"
         aria-label="Image results"
-        class="relative flex-1 overflow-y-auto p-3"
+        class="relative flex-1 min-h-0 overflow-y-auto p-2"
         ondragenter={onDragEnter}
         ondragover={onDragOver}
         ondragleave={onDragLeave}
@@ -996,7 +1042,7 @@
       <!-- Pagination -->
       {#if totalPages > 1}
         <div
-          class="flex items-center justify-between px-3 py-2 border-t border-[#eee] text-xs text-[#777] shrink-0"
+          class="flex items-center justify-between px-3 py-1 border-t border-[#eee] text-xs text-[#777] shrink-0"
         >
           <span>{totalCount} images</span>
           <div class="flex items-center gap-1">
